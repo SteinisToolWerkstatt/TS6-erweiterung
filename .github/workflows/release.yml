@@ -45,6 +45,7 @@ jobs:
           test -f "$XDG_DATA_HOME/applications/ts6-kanalansage.desktop"
           "$app/TS6-Kanalansage" --test-audio "$RUNNER_TEMP/wavs"
           python tests/check_audio.py "$RUNNER_TEMP/wavs"
+          python tests/check_import.py "$app/speech"
           xvfb-run -a bash -c '"$1" & pid=$!; sleep 4; kill -0 "$pid"; kill "$pid"' _ "$app/TS6-Kanalansage"
           bash release/*.run
           "$app/entfernen"

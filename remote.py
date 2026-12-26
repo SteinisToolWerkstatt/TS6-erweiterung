@@ -1,5 +1,6 @@
 import json
 import threading
+import time
 
 import websocket
 
@@ -36,7 +37,10 @@ class Remote:
                 }}))
                 self.emit("status", "Bitte die Kanalansage unter TS6 → Remote Apps erlauben.")
                 authorized = False
+                refresh_at = None
                 while not self.stop.is_set():
+                    if refresh_at is not None and time.monotonic() >= refresh_at:
+                        break
                     try:
                         raw = sock.recv()
                     except websocket.WebSocketTimeoutException:
@@ -54,7 +58,14 @@ class Remote:
                         if new_key and new_key != self.key:
                             self.key = new_key
                             self.emit("key", new_key)
+                        # Some TS6 builds omit connection details when the app pairs
+                        # before joining a server. Fetch a fresh silent snapshot.
+                        connections = (event.get("payload") or {}).get("connections")
+                        refresh_at = time.monotonic() + 15 if self.key and not connections else None
                         self.emit("status", "Mit TS6 verbunden")
+                    elif authorized and kind == "connectStatusChanged" and self.key:
+                        if str((event.get("payload") or {}).get("status")) == "4":
+                            refresh_at = time.monotonic() + 1
                     if authorized and kind in EVENTS:
                         self.emit("event", event)
             except (OSError, ValueError, websocket.WebSocketException):

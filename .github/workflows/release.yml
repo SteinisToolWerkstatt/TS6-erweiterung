@@ -91,4 +91,4 @@ jobs:
           set -euo pipefail
           cd dist
           sha256sum *.exe *.run > SHA256SUMS.txt
-          gh release create v0.1.0-beta.1 --target "$REV" --prerelease --title "TS6-Kanalansage 0.1.0 Beta 1" --notes "Lokale Remote App mit vier deutschen Stimmen und persönlichen Rufnamen. Windows x64: Setup-EXE starten. Linux x86-64: die .run-Datei mit bash starten. Anschließend die Remote App in TS6 erlauben. Auf beiden Systemen automatisch mit einer simulierten TS6-Verbindung und den installierten Stimmen geprüft. Der Praxistest mit einem echten TS6-Server steht aus." *.exe *.run SHA256SUMS.txt
+          gh release create v0.1.0-beta.2 --target "$REV" --prerelease --title "TS6-Kanalansage 0.1.0 Beta 2" --notes "Lokale Remote App mit vier deutschen Stimmen und persönlichen Rufnamen. Windows x64: Setup-EXE starten. Linux x86-64: die .run-Datei mit bash starten. Anschließend die Remote App in TS6 erlauben. Auf beiden Systemen automatisch mit einer simulierten TS6-Verbindung und den installierten Stimmen geprüft. Der Praxistest mit einem echten TS6-Server steht aus." *.exe *.run SHA256SUMS.txt

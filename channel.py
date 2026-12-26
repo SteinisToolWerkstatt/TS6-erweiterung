@@ -68,7 +68,7 @@ class Channels:
         if kind == "auth":
             self.reset()
             for item in p.get("connections") or []:
-                sid = ident(item.get("id"))
+                sid = ident(item.get("id")) or ident(item.get("connectionId"))
                 if not sid:
                     continue
                 server = Server(ident(item.get("clientId")), str(item.get("status", 4)) == "4")
@@ -79,6 +79,8 @@ class Channels:
                     server.people[ident(c.get("id"))] = person
             return
         sid = ident(p.get("connectionId"))
+        if not sid and len(self.servers) == 1 and kind in ("clientMoved", "clientPropertiesUpdated"):
+            sid = next(iter(self.servers))
         if not sid:
             return
         if kind == "connectStatusChanged":

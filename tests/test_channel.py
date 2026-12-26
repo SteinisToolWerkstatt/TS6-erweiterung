@@ -51,6 +51,16 @@ class Protocol(unittest.TestCase):
         self.assertIsNone(self.app.apply(self.snapshot))
         self.assertEqual(list(self.app.nearby()), [])
 
+    def test_optional_connection_field_is_only_inferred_for_a_single_server(self):
+        conn = self.snapshot["payload"]["connections"][0]
+        conn["connectionId"] = conn.pop("id")
+        self.app.apply(self.snapshot)
+        move = evt("clientMoved", clientId=3, oldChannelId=4, newChannelId=5)
+        self.assertEqual(self.app.apply(move), ("1", "3"))
+        self.snapshot["payload"]["connections"].append(dict(conn, connectionId=7))
+        self.app.apply(self.snapshot)
+        self.assertIsNone(self.app.apply(move))
+
     def test_names_and_ts3_import(self):
         for nick, expected in [("[XYNO] Panther | Kevin", "Kevin"), ("[Clan] Pilot / Marco", "Marco"),
                                ("[XYNO] oOschnitzelOo", "schnitzel"), ("andi_koch | ", "andi koch")]:

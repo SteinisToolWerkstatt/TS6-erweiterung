@@ -23,6 +23,12 @@ jobs:
         run: python -m pip install websocket-client==1.8.0 websockets==15.0.1 pyinstaller==6.16.0
       - name: Rufnamen, Kanalereignisse und WebSocket-Verbindung prüfen
         run: python -m unittest discover -s tests -p "test_*.py" -v
+      - name: Windows-Fenster und Wechsel der Ansageoption prüfen
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p check_window.py -v
+      - name: Linux-Fenster und Wechsel der Ansageoption prüfen
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python -m unittest discover -s tests -p check_window.py -v
       - name: App und vier Offline-Stimmen bauen
         run: python -u packaging/build.py
       - name: Linux-Installer bauen, installieren, prüfen und entfernen
@@ -91,4 +97,4 @@ jobs:
           set -euo pipefail
           cd dist
           sha256sum *.exe *.run > SHA256SUMS.txt
-          gh release create v0.1.0-beta.2 --target "$REV" --prerelease --title "TS6-Kanalansage 0.1.0 Beta 2" --notes "Lokale Remote App mit vier deutschen Stimmen und persönlichen Rufnamen. Windows x64: Setup-EXE starten. Linux x86-64: die .run-Datei mit bash starten. Anschließend die Remote App in TS6 erlauben. Auf beiden Systemen automatisch mit einer simulierten TS6-Verbindung und den installierten Stimmen geprüft. Der Praxistest mit einem echten TS6-Server steht aus." *.exe *.run SHA256SUMS.txt
+          gh release create v0.1.0-beta.3 --target "$REV" --prerelease --title "TS6-Kanalansage 0.1.0 Beta 3" --notes "Dunkles Fenster und neue Option zum Ansagen von Kanalabgängen. Mit gesetztem Haken spricht die gewählte Stimme beim Verlassen den Rufnamen, zum Beispiel: Marco hat den Kanal verlassen. Die Option ist anfangs aus. Zum Update die Kanalansage schließen und den Installer für Windows x64 oder Linux x86-64 erneut ausführen. Bestehende Rufnamen und Stimme werden übernommen." *.exe *.run SHA256SUMS.txt

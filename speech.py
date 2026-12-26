@@ -16,7 +16,7 @@ def data_root():
     return Path(__file__).resolve().parent / "build" / "speech"
 
 
-def render(name, voice, folder=None):
+def render(name, voice, folder=None, *, departed=False):
     if voice not in VOICES or not clean(name):
         raise ValueError("Rufname oder Stimme ungültig.")
     folder = folder or data_root()
@@ -31,7 +31,8 @@ def render(name, voice, folder=None):
     flags = subprocess.CREATE_NO_WINDOW if win else 0
     args = [str(folder / ("piper.exe" if win else "piper")), "--quiet", "--model", model,
             "--espeak_data", "espeak-ng-data", "--output_raw"]
-    pcm = subprocess.run(args, cwd=folder, env=env, input=(clean(name) + " ist da.\n").encode(),
+    phrase = clean(name) + (" hat den Kanal verlassen." if departed else " ist da.")
+    pcm = subprocess.run(args, cwd=folder, env=env, input=(phrase + "\n").encode(),
                          capture_output=True, timeout=40, check=True, creationflags=flags).stdout
     if not pcm or len(pcm) % 2:
         raise ValueError("Piper hat keine gültigen Audiodaten geliefert.")

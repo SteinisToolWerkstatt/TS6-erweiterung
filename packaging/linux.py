@@ -13,7 +13,7 @@ with tarfile.open(data, "w:gz", compresslevel=4) as archive:
 with data.open("rb") as f:
     digest = hashlib.file_digest(f, "sha256").hexdigest()
 header = (root / "packaging/linux-install.sh").read_text().replace("PAYLOAD_SHA256", digest)
-target = root / "release" / "TS6-Kanalansage-0.1.0-beta.2-Linux-x86_64.run"
+target = root / "release" / "TS6-Kanalansage-0.1.0-beta.3-Linux-x86_64.run"
 target.parent.mkdir(exist_ok=True)
 with target.open("wb") as out, data.open("rb") as source:
     out.write((header.rstrip() + "\n").encode())

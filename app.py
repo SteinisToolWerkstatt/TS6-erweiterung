@@ -8,6 +8,7 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
+from appearance import ACCENT, BACKGROUND, apply_theme
 from channel import Channels, automatic, clean
 from remote import Remote
 from settings import Settings, VOICES, config_home
@@ -24,44 +25,81 @@ class Window:
         self.remote = None
         self.people = {}
         root.title("TS6-Kanalansage")
-        root.minsize(540, 390)
-        frame = ttk.Frame(root, padding=18)
+        self.ui_fonts = apply_theme(root)
+        frame = ttk.Frame(root, padding=(18, 14))
         frame.pack(fill="both", expand=True)
         frame.columnconfigure(0, weight=1)
-        frame.rowconfigure(4, weight=1)
-        self.status = tk.StringVar()
-        ttk.Label(frame, textvariable=self.status, wraplength=480).grid(row=0, column=0, sticky="w")
-        line = ttk.Frame(frame)
-        line.grid(row=1, column=0, sticky="ew", pady=(12, 4))
-        ttk.Label(line, text="Stimme").pack(side="left")
+        frame.rowconfigure(2, weight=1)
+
+        header = ttk.Frame(frame)
+        header.grid(row=0, column=0, sticky="ew", pady=(0, 12))
+        header.columnconfigure(1, weight=1)
+        size = root.winfo_pixels("24p")
+        wave = tk.Canvas(header, width=size, height=size, background=BACKGROUND,
+                         highlightthickness=0, takefocus=0)
+        wave.grid(row=0, column=0, padx=(0, 9))
+        for i, amplitude in enumerate((0.16, 0.30, 0.46, 0.23, 0.13)):
+            x = size * (0.10 + 0.20 * i)
+            wave.create_line(x, size * (0.5 - amplitude), x, size * (0.5 + amplitude),
+                             fill=ACCENT, width=max(2, size // 11), capstyle="round")
+        ttk.Label(header, text="Kanalansage", style="Title.TLabel").grid(row=0, column=1, sticky="w")
+        self.status = tk.StringVar(value="Verbindung zu TS6 wird aufgebaut …")
+        status = ttk.Label(header, textvariable=self.status, style="Status.TLabel", wraplength=520)
+        status.grid(row=1, column=0, columnspan=2, sticky="w", pady=(3, 0))
+        header.bind("<Configure>", lambda e: status.configure(wraplength=max(1, e.width)))
+
+        controls = ttk.Frame(frame, style="Panel.TFrame", padding=(14, 10))
+        controls.grid(row=1, column=0, sticky="ew", pady=(0, 10))
+        controls.columnconfigure(2, weight=1)
+        ttk.Label(controls, text="Stimme", style="Panel.TLabel").grid(row=0, column=0, sticky="w")
         self.voice = tk.StringVar(value=settings.data["voice"])
-        choice = ttk.Combobox(line, textvariable=self.voice, values=VOICES, state="readonly", width=13)
-        choice.pack(side="left", padx=8)
+        choice = ttk.Combobox(controls, textvariable=self.voice, values=VOICES, state="readonly", width=11)
+        choice.grid(row=1, column=0, sticky="ew", pady=(3, 0))
         choice.bind("<<ComboboxSelected>>", self.save_voice)
-        ttk.Button(line, text="Hörprobe", command=self.preview).pack(side="left")
-        line2 = ttk.Frame(frame)
-        line2.grid(row=2, column=0, sticky="w", pady=4)
-        ttk.Label(line2, text="Remote-Apps-Port").pack(side="left")
+        ttk.Button(controls, text="Hörprobe", command=self.preview).grid(row=1, column=1, padx=(6, 8), pady=(3, 0))
+        ttk.Label(controls, text="Remote-Apps-Port", style="Panel.TLabel").grid(row=0, column=3, columnspan=2, sticky="w")
         self.port = tk.StringVar(value=str(settings.data["port"]))
-        ttk.Entry(line2, width=7, textvariable=self.port).pack(side="left", padx=8)
-        ttk.Button(line2, text="Neu verbinden", command=self.reconnect).pack(side="left")
-        ttk.Label(frame, text="Personen im eigenen Kanal").grid(row=3, column=0, sticky="w", pady=(10, 4))
-        self.list = ttk.Treeview(frame, columns=("nick", "call"), show="headings", height=5, selectmode="browse")
-        self.list.heading("nick", text="TeamSpeak-Name")
-        self.list.heading("call", text="Ansage")
-        self.list.grid(row=4, column=0, sticky="nsew")
+        ttk.Entry(controls, width=6, textvariable=self.port).grid(row=1, column=3, pady=(3, 0))
+        ttk.Button(controls, text="Neu verbinden", command=self.reconnect).grid(row=1, column=4, padx=(6, 0), pady=(3, 0))
+        self.departures = tk.BooleanVar(value=settings.data["announceDepartures"])
+        ttk.Checkbutton(controls, text="Verlassen des Kanals ansagen", variable=self.departures,
+                        command=self.save_departures).grid(row=2, column=0, columnspan=5,
+                                                          sticky="w", pady=(8, 0))
+
+        people = ttk.Frame(frame, style="Panel.TFrame", padding=(14, 12))
+        people.grid(row=2, column=0, sticky="nsew")
+        people.columnconfigure(0, weight=1)
+        people.rowconfigure(1, weight=1)
+        ttk.Label(people, text="Personen im eigenen Kanal", style="Section.TLabel").grid(row=0, column=0, sticky="w", pady=(0, 8))
+        table = ttk.Frame(people, style="Panel.TFrame")
+        table.grid(row=1, column=0, sticky="nsew")
+        table.columnconfigure(0, weight=1)
+        table.rowconfigure(0, weight=1)
+        self.list = ttk.Treeview(table, columns=("nick", "call"), show="headings", height=5, selectmode="browse")
+        self.list.heading("nick", text="TeamSpeak-Name", anchor="w")
+        self.list.heading("call", text="Ansage", anchor="w")
+        self.list.column("nick", width=290, minwidth=120)
+        self.list.column("call", width=170, minwidth=90)
+        self.list.grid(row=0, column=0, sticky="nsew")
+        scroll = ttk.Scrollbar(table, orient="vertical", command=self.list.yview)
+        scroll.grid(row=0, column=1, sticky="ns")
+        self.list.configure(yscrollcommand=scroll.set)
         self.list.bind("<<TreeviewSelect>>", self.select)
-        edit = ttk.Frame(frame)
-        edit.grid(row=5, column=0, sticky="ew", pady=(10, 3))
-        ttk.Label(edit, text="Rufname").pack(side="left")
+        edit = ttk.Frame(people, style="Panel.TFrame")
+        edit.grid(row=2, column=0, sticky="ew", pady=(10, 0))
+        ttk.Label(edit, text="Rufname", style="Panel.TLabel").pack(side="left")
         self.alias = tk.StringVar()
         self.entry = ttk.Entry(edit, textvariable=self.alias)
         self.entry.pack(side="left", fill="x", expand=True, padx=8)
-        self.save = ttk.Button(edit, text="Speichern", command=self.save_alias)
+        self.save = ttk.Button(edit, text="Speichern", command=self.save_alias, style="Save.TButton")
         self.save.pack(side="left")
-        ttk.Button(frame, text="TS3-Einstellungen importieren …", command=self.import_names).grid(row=6, column=0, sticky="w", pady=(8, 0))
+        ttk.Button(frame, text="Rufnamen und Stimme aus TS3 importieren …", command=self.import_names).grid(row=3, column=0, sticky="w", pady=(10, 0))
         self.notice = tk.StringVar()
-        ttk.Label(frame, textvariable=self.notice, wraplength=480).grid(row=7, column=0, sticky="w", pady=(6, 0))
+        notice = ttk.Label(frame, textvariable=self.notice, style="Status.TLabel", wraplength=520)
+        notice.grid(row=4, column=0, sticky="ew", pady=(4, 0))
+        notice.bind("<Configure>", lambda e: notice.configure(wraplength=max(1, e.width)))
+        root.update_idletasks()
+        root.minsize(frame.winfo_reqwidth(), frame.winfo_reqheight())
         self.select()
         self.start_remote()
         threading.Thread(target=self.speak_loop, daemon=True).start()
@@ -93,6 +131,10 @@ class Window:
 
     def save_voice(self, _event=None):
         self.settings.data["voice"] = self.voice.get()
+        self.settings.save()
+
+    def save_departures(self):
+        self.settings.data["announceDepartures"] = self.departures.get()
         self.settings.save()
 
     def selected(self):
@@ -164,22 +206,40 @@ class Window:
         name = (clean(self.alias.get()) or automatic(person.nickname)) if person else "Max"
         self.enqueue(name, lambda: True)
 
-    def enqueue(self, name, valid):
+    def enqueue(self, name, valid, *, departed=False):
         try:
-            self.audio.put_nowait((name, self.voice.get(), valid))
+            self.audio.put_nowait((name, self.voice.get(), valid, departed))
         except queue.Full:
             self.notice.set("Zu viele gleichzeitige Ansagen.")
 
     def speak_loop(self):
         while True:
-            name, voice, valid = self.audio.get()
+            name, voice, valid, departed = self.audio.get()
             try:
                 if valid():
-                    rate, pcm = render(name, voice)
+                    rate, pcm = render(name, voice, departed=departed)
                     if valid():
                         play(rate, pcm)
             except Exception as err:
                 self.events.put((None, "audio_error", str(err)))
+
+    def announce(self, move):
+        if move.departed and not self.settings.data["announceDepartures"]:
+            return
+        server = self.channels.servers[move.server_id]
+        generation = server.generation
+
+        def valid():
+            if (self.channels.servers.get(move.server_id) is not server
+                    or server.generation != generation or not server.ready):
+                return False
+            current = server.people.get(move.client_id)
+            if move.departed:
+                return (self.settings.data["announceDepartures"]
+                        and (current is None or current.channel != server.channel()))
+            return current is move.person and current.channel == server.channel()
+
+        self.enqueue(self.call_name(move.person), valid, departed=move.departed)
 
     def poll(self):
         dirty = False
@@ -191,17 +251,10 @@ class Window:
             if revision is not None and revision != self.revision:
                 continue
             if kind == "event":
-                joined = self.channels.apply(payload)
+                move = self.channels.apply(payload)
                 dirty = True
-                if joined:
-                    sid, cid = joined
-                    server = self.channels.servers[sid]
-                    person = server.people[cid]
-                    generation = server.generation
-                    def valid(s=sid, c=cid, old=server, p=person, g=generation):
-                        return (self.channels.servers.get(s) is old and old.generation == g and
-                                old.people.get(c) is p and p.channel == old.channel())
-                    self.enqueue(self.call_name(person), valid)
+                if move:
+                    self.announce(move)
             elif kind == "reset":
                 self.channels.reset()
                 dirty = True
@@ -246,6 +299,7 @@ def main():
         args.test_audio.mkdir(parents=True, exist_ok=True)
         for voice in VOICES:
             write_wav(args.test_audio / (voice + ".wav"), *render("Max", voice))
+            write_wav(args.test_audio / (voice + "-Abgang.wav"), *render("Max", voice, departed=True))
         return
     root = tk.Tk()
     root.withdraw()

@@ -19,7 +19,8 @@ class Settings:
         self.folder = folder
         folder.mkdir(parents=True, mode=0o700, exist_ok=True)
         self.file = folder / "einstellungen.json"
-        self.data = {"voice": VOICES[0], "aliases": {}, "port": 5899, "apiKey": ""}
+        self.data = {"voice": VOICES[0], "aliases": {}, "port": 5899, "apiKey": "",
+                     "announceDepartures": False}
         if self.file.exists():
             self.data.update(json.loads(self.file.read_text(encoding="utf-8")))
         if self.data["voice"] not in VOICES:

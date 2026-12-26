@@ -54,6 +54,14 @@ class Server:
         return me.channel if me else ""
 
 
+@dataclass(frozen=True)
+class Movement:
+    server_id: str
+    client_id: str
+    person: Person
+    departed: bool
+
+
 class Channels:
     def __init__(self):
         self.servers = {}
@@ -62,7 +70,7 @@ class Channels:
         self.servers.clear()
 
     def apply(self, event):
-        """Return (server ID, client ID) only for a newly arrived named listener."""
+        """Return named arrivals and departures across the listener's channel boundary."""
         kind = event.get("type")
         p = event.get("payload") or {}
         if kind == "auth":
@@ -100,17 +108,23 @@ class Channels:
         if not cid:
             return
         person = server.people.setdefault(cid, Person())
-        person.update(p.get("properties"))
+        departure = None
         if kind == "clientMoved":
             dest = ident(p.get("newChannelId"))
             before = person.channel
-            if not dest or str(p.get("visibility")) == "2":
+            hidden = str(p.get("visibility")) == "2"
+            if (server.ready and cid != server.own and before and before == server.channel()
+                    and (dest != before or hidden) and person.nickname):
+                # The departure payload may omit or clear both name and identity.
+                departure = Movement(sid, cid, Person(before, person.nickname, person.uid), True)
+            if not dest or hidden:
                 server.people.pop(cid, None)
                 server.pending.discard(cid)
                 if cid == server.own:
                     server.generation += 1
                     server.pending.clear()
-                return
+                return departure
+            person.update(p.get("properties"))
             person.channel = dest
             if cid == server.own:
                 if dest != before:
@@ -119,11 +133,14 @@ class Channels:
                 return
             if dest != server.channel():
                 server.pending.discard(cid)
+                return departure
             elif (server.ready and before != dest and ident(p.get("oldChannelId")) != dest):
                 server.pending.add(cid)
+        else:
+            person.update(p.get("properties"))
         if cid in server.pending and person.channel == server.channel() and person.nickname:
             server.pending.discard(cid)
-            return sid, cid
+            return Movement(sid, cid, person, False)
 
     def nearby(self):
         for sid, server in self.servers.items():

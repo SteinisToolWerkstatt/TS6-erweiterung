@@ -1,0 +1,94 @@
+name: TS6-Kanalansage bauen und testen
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build- und Testwerkzeuge
+        run: python -m pip install websocket-client==1.8.0 websockets==15.0.1 pyinstaller==6.16.0
+      - name: Rufnamen, Kanalereignisse und WebSocket-Verbindung prüfen
+        run: python -m unittest discover -s tests -p "test_*.py" -v
+      - name: App und vier Offline-Stimmen bauen
+        run: python -u packaging/build.py
+      - name: Linux-Installer bauen, installieren, prüfen und entfernen
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python packaging/linux.py
+          export HOME="$RUNNER_TEMP/Max mit Leerzeichen"
+          export XDG_DATA_HOME="$HOME/.local/share"
+          mkdir -p "$HOME"
+          bash release/*.run
+          app="$XDG_DATA_HOME/ts6-kanalansage/aktuell"
+          test -f "$XDG_DATA_HOME/applications/ts6-kanalansage.desktop"
+          "$app/TS6-Kanalansage" --test-audio "$RUNNER_TEMP/wavs"
+          python tests/check_audio.py "$RUNNER_TEMP/wavs"
+          xvfb-run -a bash -c '"$1" & pid=$!; sleep 4; kill -0 "$pid"; kill "$pid"' _ "$app/TS6-Kanalansage"
+          bash release/*.run
+          "$app/entfernen"
+          test ! -e "$app"
+          test ! -e "$XDG_DATA_HOME/applications/ts6-kanalansage.desktop"
+      - name: Windows-Setup bauen, installieren, prüfen und entfernen
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc packaging/windows.iss
+          if ($LASTEXITCODE) {throw 'Inno Setup fehlgeschlagen'}
+          $dst = Join-Path $env:RUNNER_TEMP 'Max mit Leerzeichen'
+          $setup = (Get-ChildItem release/*.exe).FullName
+          $p = Start-Process $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dst`"" -Wait -PassThru
+          if ($p.ExitCode) {throw "Setup: $($p.ExitCode)"}
+          $wavs = Join-Path $env:RUNNER_TEMP 'wavs'
+          $exe = Join-Path $dst 'TS6-Kanalansage.exe'
+          $p = Start-Process $exe -ArgumentList "--test-audio `"$wavs`"" -Wait -PassThru
+          if ($p.ExitCode) {throw "Hörprobe: $($p.ExitCode)"}
+          python tests/check_audio.py "$wavs"
+          if ($LASTEXITCODE) {throw 'WAV-Prüfung fehlgeschlagen'}
+          $p = Start-Process (Join-Path $dst 'unins000.exe') -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          if ($p.ExitCode -or (Test-Path $exe)) {throw 'Deinstallation fehlgeschlagen'}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: setup-${{ runner.os }}
+          path: release/*
+          if-no-files-found: error
+  publish:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Release ')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: setup-*
+          merge-multiple: true
+          path: dist
+      - name: Getestete Pakete für Max veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REV: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum *.exe *.run > SHA256SUMS.txt
+          gh release create v0.1.0-beta.1 --target "$REV" --prerelease --title "TS6-Kanalansage 0.1.0 Beta 1" --notes "Lokale Remote App mit vier deutschen Stimmen und persönlichen Rufnamen. Windows x64: Setup-EXE starten. Linux x86-64: die .run-Datei mit bash starten. Anschließend die Remote App in TS6 erlauben. Auf beiden Systemen automatisch mit einer simulierten TS6-Verbindung und den installierten Stimmen geprüft. Der Praxistest mit einem echten TS6-Server steht aus." *.exe *.run SHA256SUMS.txt

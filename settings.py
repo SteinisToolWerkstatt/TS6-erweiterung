@@ -5,8 +5,9 @@ import tempfile
 from pathlib import Path
 
 from channel import clean
+from voices import BUILTINS, LANGUAGES
 
-VOICES = ("Karlsson", "Karlssina", "Thorsten", "Thorsina")
+VOICES = tuple(voice.name for voice in BUILTINS if voice.language == "de")
 
 
 def config_home():
@@ -20,11 +21,11 @@ class Settings:
         folder.mkdir(parents=True, mode=0o700, exist_ok=True)
         self.file = folder / "einstellungen.json"
         self.data = {"voice": VOICES[0], "aliases": {}, "port": 5899, "apiKey": "",
-                     "announceDepartures": False}
+                     "announceDepartures": False, "language": "de", "englishVoice": "LJ Speech"}
         if self.file.exists():
             self.data.update(json.loads(self.file.read_text(encoding="utf-8")))
-        if self.data["voice"] not in VOICES:
-            self.data["voice"] = VOICES[0]
+        if self.data["language"] not in LANGUAGES:
+            self.data["language"] = "de"
 
     def save(self):
         fd, temp = tempfile.mkstemp(dir=self.folder)
@@ -53,5 +54,6 @@ class Settings:
         voice = cfg.get("Ansage", "Stimme", fallback="").capitalize()
         if voice in VOICES:
             self.data["voice"] = voice
+            self.data["language"] = "de"
         self.save()
         return len(aliases)

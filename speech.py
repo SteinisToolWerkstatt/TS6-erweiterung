@@ -7,7 +7,7 @@ import wave
 from pathlib import Path
 
 from channel import clean
-from settings import VOICES
+from voices import BUILTINS
 
 
 def data_root():
@@ -16,31 +16,36 @@ def data_root():
     return Path(__file__).resolve().parent / "build" / "speech"
 
 
+def announcement(name, language, departed):
+    if language == "en":
+        return clean(name) + (" left." if departed else " joined.")
+    return clean(name) + (" hat den Kanal verlassen." if departed else " ist da.")
+
+
 def render(name, voice, folder=None, *, departed=False):
-    if voice not in VOICES or not clean(name):
+    if isinstance(voice, str):
+        voice = next((v for v in BUILTINS if v.name == voice), None)
+    if voice is None or not clean(name):
         raise ValueError("Rufname oder Stimme ungültig.")
-    folder = folder or data_root()
+    folder = (folder or data_root()).resolve()
     win = os.name == "nt"
-    low = voice.startswith("Karl")
-    rate = 16000 if low else 22050
-    model = "stimmen/karlsson.onnx" if low else "voice.onnx"
     env = os.environ.copy()
     # Discard the PyInstaller loader path in child processes. Each tool uses its own libraries.
     if not win:
         env["LD_LIBRARY_PATH"] = str(folder)
     flags = subprocess.CREATE_NO_WINDOW if win else 0
-    args = [str(folder / ("piper.exe" if win else "piper")), "--quiet", "--model", model,
+    args = [str(folder / ("piper.exe" if win else "piper")), "--quiet", "--model", str(folder / voice.model),
             "--espeak_data", "espeak-ng-data", "--output_raw"]
-    phrase = clean(name) + (" hat den Kanal verlassen." if departed else " ist da.")
+    phrase = announcement(name, voice.language, departed)
     pcm = subprocess.run(args, cwd=folder, env=env, input=(phrase + "\n").encode(),
                          capture_output=True, timeout=40, check=True, creationflags=flags).stdout
     if not pcm or len(pcm) % 2:
         raise ValueError("Piper hat keine gültigen Audiodaten geliefert.")
-    if voice in ("Karlssina", "Thorsina"):
-        args = [str(folder / ("stimmvariante.exe" if win else "stimmvariante")), voice]
+    if voice.variant:
+        args = [str(folder / ("stimmvariante.exe" if win else "stimmvariante")), voice.variant]
         pcm = subprocess.run(args, cwd=folder, env=env, input=pcm, capture_output=True,
                              timeout=40, check=True, creationflags=flags).stdout
-    return rate, pcm
+    return voice.rate, pcm
 
 
 def write_wav(path, rate, pcm):

@@ -41,8 +41,15 @@ class WindowTest(unittest.TestCase):
             for widget in controls:
                 self.assertGreater(widget.winfo_width(), 1, str(widget))
                 self.assertGreater(widget.winfo_height(), 1, str(widget))
-            choice = next(w for w in controls if isinstance(w, ttk.Combobox))
+            choice = ui.voice_box
             self.assertEqual(tuple(choice["values"]), VOICES)
+            ui.language.set("Englisch")
+            ui.change_language()
+            self.assertEqual(ui.voice.get(), "LJ Speech")
+            self.assertEqual(Settings(folder).data["language"], "en")
+            ui.language.set("Deutsch")
+            ui.change_language()
+            self.assertEqual(ui.voice.get(), "Thorsten")
             person = {"id": 2, "channelId": 5, "properties": {"nickname": "Joe", "uniqueIdentifier": "joe"}}
             connection = {"id": 1, "clientId": 1, "status": 4,
                           "clientInfos": [{"id": 1, "channelId": 5}, person]}
@@ -65,10 +72,10 @@ class WindowTest(unittest.TestCase):
             self.assertEqual(ui.alias.get(), "Dschoe")
             ui.preview()
             name, voice, valid, departed = ui.audio.get_nowait()
-            self.assertEqual((name, voice, valid(), departed), ("Dschoe", "Thorsten", True, False))
+            self.assertEqual((name, voice.name, valid(), departed), ("Dschoe", "Thorsten", True, False))
             deliver(leave, leave)
             name, voice, valid, departed = ui.audio.get_nowait()
-            self.assertEqual((name, voice, valid(), departed), ("Dschoe", "Thorsten", True, True))
+            self.assertEqual((name, voice.name, valid(), departed), ("Dschoe", "Thorsten", True, True))
             self.assertTrue(ui.audio.empty())
             toggle.invoke()
             self.assertFalse(valid())

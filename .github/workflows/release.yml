@@ -29,7 +29,7 @@ jobs:
       - name: Linux-Fenster und Wechsel der Ansageoption prüfen
         if: runner.os == 'Linux'
         run: xvfb-run -a python -m unittest discover -s tests -p check_window.py -v
-      - name: App und vier Offline-Stimmen bauen
+      - name: App und fünf Offline-Stimmen bauen
         run: python -u packaging/build.py
       - name: Linux-Installer bauen, installieren, prüfen und entfernen
         if: runner.os == 'Linux'
@@ -97,4 +97,4 @@ jobs:
           set -euo pipefail
           cd dist
           sha256sum *.exe *.run > SHA256SUMS.txt
-          gh release create v0.1.0-beta.3 --target "$REV" --prerelease --title "TS6-Kanalansage 0.1.0 Beta 3" --notes "Dunkles Fenster und neue Option zum Ansagen von Kanalabgängen. Mit gesetztem Haken spricht die gewählte Stimme beim Verlassen den Rufnamen, zum Beispiel: Marco hat den Kanal verlassen. Die Option ist anfangs aus. Zum Update die Kanalansage schließen und den Installer für Windows x64 oder Linux x86-64 erneut ausführen. Bestehende Rufnamen und Stimme werden übernommen." *.exe *.run SHA256SUMS.txt
+          gh release create v0.1.0-beta.4 --target "$REV" --prerelease --title "TS6-Kanalansage 0.1.0 Beta 4" --notes "Dunkles Fenster, optionale Abgangsansage, Deutsch und Englisch mit fünf Offline-Stimmen und Import eigener deutscher oder englischer Piper-Stimmen. Zum Update die Kanalansage schließen und den Installer für Windows x64 oder Linux x86-64 erneut ausführen." *.exe *.run SHA256SUMS.txt

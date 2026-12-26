@@ -67,6 +67,13 @@ def populate_voices(folder):
     for name, sha in MODELS.items():
         if digest(folder / name) != sha:
             raise ValueError(name)
+    base = ("https://huggingface.co/rhasspy/piper-voices/resolve/"
+            "bae641dcb5a608cff81ccaf7ff018baaca1a33e1/en/en_US/ljspeech/medium/")
+    model = "en_US-ljspeech-medium.onnx"
+    checksum = "6f52a751e2349abe7a76735eb09dc1875298c77ea2342ffd2fef79ff81b87f22"
+    for name in (model, model + ".json"):
+        shutil.copyfile(asset(name, base + name, checksum if name == model else None), folder / "stimmen" / name)
+    shutil.copyfile(asset("LJ-Speech-MODEL_CARD.txt", base + "MODEL_CARD"), folder / "lizenzen/LJ-Speech.txt")
 
 
 def runtime(folder):
